@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum JobStatus {
+  SAVED
+  READY_TO_APPLY
+  APPLIED
+  INTERVIEW
+  OFFER
+  REJECTED
+}
+
+enum RequirementStatus {
+  MET
+  PARTIAL
+  MISSING
+}
+
+enum Importance {
+  MUST_HAVE
+  NICE_TO_HAVE
+}
+
+enum AnalysisSource {
+  AI
+  KEYWORD
+}
+
+enum Verdict {
+  APPLY
+  CONSIDER
+  SKIP
+}
+
+model Company {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  nameKey     String   @unique @default("")
+  industry    String?
+  location    String?
+  createdAt   DateTime @default(now())
+  jobPostings JobPosting[]
+}
+
+model JobPosting {
+  id              Int             @id @default(autoincrement())
+  companyId       Int
+  company         Company         @relation(fields: [companyId], references: [id])
+  roleTitle       String
+  link            String?
+  location        String?
+  description     String
+  aiSummary       String?
+  status          JobStatus       @default(SAVED)
+  appliedDate     DateTime?
+  appliedResumeId Int?
+  appliedResume   ResumeVersion?  @relation(fields: [appliedResumeId], references: [id])
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  analyses        MatchAnalysis[]
+
+  @@index([status])
+}
+
+model ResumeVersion {
+  id          Int             @id @default(autoincrement())
+  trackName   String          @unique
+  resumeText  String
+  keywords    String[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  analyses    MatchAnalysis[]
+  appliedJobs JobPosting[]
+}
+
+model MatchAnalysis {
+  id              Int               @id @default(autoincrement())
+  jobId           Int
+  job             JobPosting        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resumeId        Int
+  resume          ResumeVersion     @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  checklist       Json
+  strengths       Json
+  gaps            Json
+  fixes           Json
+  score           Int
+  verdict         Verdict
+  source          AnalysisSource
+  resumeUpdatedAt DateTime
+  createdAt       DateTime          @default(now())
+
+  @@index([jobId, createdAt])
+  @@index([resumeId, createdAt])
+}
