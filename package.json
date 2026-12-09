@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
-    "seed:placeholder": "echo 'seed placeholder: `prisma db seed` is wired in Step 2'",
+    "db:seed": "prisma db seed",
+    "db:reset": "prisma migrate reset --force",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:migrate": "prisma migrate dev",
@@ -31,6 +32,7 @@
     "eslint-config-next": "16.5.1",
     "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }

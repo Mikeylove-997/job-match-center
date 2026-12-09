@@ -22,7 +22,8 @@ ENV NODE_ENV=production
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/src/generated ./src/generated
+# Full src: the startup seed (via tsx) imports src/lib/scoring.ts at runtime.
+COPY --from=builder /app/src ./src
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
@@ -31,5 +32,7 @@ COPY --from=builder /app/tsconfig.json ./tsconfig.json
 
 EXPOSE 3000
 
-# Step 2 will insert `npm run db:seed` between migrate deploy and start.
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run seed:placeholder && npm run start"]
+# Seeds only when the database is empty (guard inside prisma/seed.ts),
+# so container restarts never wipe data. Remove `npm run db:seed` here
+# if you want the compose app to start without seeding.
+CMD ["sh", "-c", "npx prisma migrate deploy && npm run db:seed && npm run start"]
