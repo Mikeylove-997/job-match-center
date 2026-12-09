@@ -40,8 +40,8 @@ enum Verdict {
 
 model Company {
   id          Int      @id @default(autoincrement())
-  name        String   @unique
-  nameKey     String   @unique @default("")
+  name        String
+  nameKey     String   @unique
   industry    String?
   location    String?
   createdAt   DateTime @default(now())

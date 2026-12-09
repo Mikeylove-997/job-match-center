@@ -1,0 +1,7 @@
+node_modules
+.next
+.env
+src/generated
+.git
+.DS_Store
+npm-debug.log*
