@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { JobStatus, PrismaClient } from "../src/generated/prisma/client";
-import type { ChecklistItem } from "../src/lib/scoring";
+import { buildKeywordChecklist, buildNarratives, resumeTokenBag } from "../src/lib/keyword";
+import type { RequirementDraft } from "../src/lib/keyword";
 import { computeResult } from "../src/lib/scoring";
 
 const force = process.argv.includes("--force");
@@ -25,83 +26,7 @@ function min(a: Date, b: Date): Date {
   return a.getTime() < b.getTime() ? a : b;
 }
 
-const STOP = new Set([
-  "the", "and", "for", "with", "you", "your", "our", "their", "have", "has",
-  "are", "will", "years", "year", "experience", "strong", "plus", "role",
-  "work", "working", "team", "teams", "ability", "skills", "this", "that",
-  "about", "into", "from", "who", "what", "how", "new", "other", "all",
-]);
-
-function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9+#\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length > 1 && !STOP.has(w));
-}
-
 type SeedResume = { trackName: string; keywords: string[]; resumeText: string };
-
-function resumeBag(resume: SeedResume): Set<string> {
-  return new Set([
-    ...tokenize(resume.trackName),
-    ...tokenize(resume.resumeText),
-    ...resume.keywords.flatMap((k) => tokenize(k)),
-  ]);
-}
-
-type Requirement = { text: string; must: boolean };
-
-function matchRequirement(
-  requirement: string,
-  bag: Set<string>,
-  metAt: number,
-  partialAt: number,
-): { status: ChecklistItem["status"]; evidence: string } {
-  const tokens = tokenize(requirement);
-  const hits = tokens.filter((t) => bag.has(t));
-  const ratio = tokens.length === 0 ? 0 : hits.length / tokens.length;
-  const status: ChecklistItem["status"] =
-    ratio >= metAt ? "MET" : ratio >= partialAt ? "PARTIAL" : "MISSING";
-  return { status, evidence: hits.slice(0, 4).join(", ") };
-}
-
-function buildChecklist(
-  requirements: Requirement[],
-  bag: Set<string>,
-  metAt: number,
-  partialAt: number,
-): ChecklistItem[] {
-  return requirements.map((r) => {
-    const { status, evidence } = matchRequirement(r.text, bag, metAt, partialAt);
-    return {
-      requirement: r.text,
-      importance: r.must ? "MUST_HAVE" : "NICE_TO_HAVE",
-      status,
-      evidence,
-    } satisfies ChecklistItem;
-  });
-}
-
-function buildNarratives(checklist: ChecklistItem[]) {
-  const strengths = checklist
-    .filter((i) => i.status === "MET")
-    .slice(0, 4)
-    .map((i) => `${i.requirement} — matched on: ${i.evidence}`);
-  const gaps = checklist
-    .filter((i) => i.status !== "MET")
-    .slice(0, 4)
-    .map((i) => `${i.status === "PARTIAL" ? "Partially shown" : "No evidence"}: ${i.requirement}`);
-  const fixes = checklist
-    .filter((i) => i.status !== "MET")
-    .slice(0, 3)
-    .map((i) =>
-      i.status === "PARTIAL"
-        ? `Strengthen "${i.requirement}" with a concrete example or metric.`
-        : `If you have any exposure to "${i.requirement}", add it explicitly; otherwise be ready to address it head-on.`,
-    );
-  return { strengths, gaps, fixes };
-}
 
 type SeedJob = {
   company: string;
@@ -114,10 +39,13 @@ type SeedJob = {
   summary: string;
   notes?: string;
   secondRun?: boolean;
-  requirements: Requirement[];
+  requirements: RequirementDraft[];
 };
 
-const R = (text: string, must = true): Requirement => ({ text, must });
+const R = (text: string, must = true): RequirementDraft => ({
+  text,
+  importance: must ? "MUST_HAVE" : "NICE_TO_HAVE",
+});
 
 const JOBS: SeedJob[] = [
   {
@@ -383,7 +311,7 @@ function loadResumes(): SeedResume[] {
   return parsed.resumes;
 }
 
-function description(intro: string, requirements: Requirement[]): string {
+function description(intro: string, requirements: RequirementDraft[]): string {
   const bullets = requirements.map((r) => `- ${r.text}`).join("\n");
   return `${intro}\n\nWhat we are looking for:\n${bullets}\n\nWe are an equal opportunity employer.`;
 }
@@ -433,7 +361,7 @@ async function main() {
   console.log(`Seeded ${resumes.length} resume versions.`);
 
   const bags = new Map<string, Set<string>>();
-  for (const r of resumes) bags.set(r.trackName, resumeBag(r));
+  for (const r of resumes) bags.set(r.trackName, resumeTokenBag(r));
 
   let runsCreated = 0;
   for (const [jobIndex, seedJob] of JOBS.entries()) {
@@ -476,7 +404,7 @@ async function main() {
 
       for (const resume of resumes) {
         const bag = bags.get(resume.trackName)!;
-        const checklist = buildChecklist(seedJob.requirements, bag, thresholds.metAt, thresholds.partialAt);
+        const checklist = buildKeywordChecklist(seedJob.requirements, bag, thresholds.metAt, thresholds.partialAt);
         const { score, verdict } = computeResult(checklist);
         const { strengths, gaps, fixes } = buildNarratives(checklist);
         const snapshot = min(runDate, resumeRows[resume.trackName].updatedAt);
