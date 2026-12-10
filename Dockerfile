@@ -32,7 +32,8 @@ COPY --from=builder /app/tsconfig.json ./tsconfig.json
 
 EXPOSE 3000
 
-# Seeds only when the database is empty (guard inside prisma/seed.ts),
-# so container restarts never wipe data. Remove `npm run db:seed` here
-# if you want the compose app to start without seeding.
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run db:seed && npm run start"]
+# Seed is best-effort: a seed failure must never stop the app from
+# starting (it would leave the container crash-looping). Migrate deploy
+# stays a hard failure on purpose — a half-migrated schema must not serve.
+# Seeds only when every table is empty (guard inside prisma/seed.ts).
+CMD ["sh", "-c", "npx prisma migrate deploy && (npm run db:seed || echo 'Seed failed — starting app anyway; check the seed output above.') && npm run start"]

@@ -385,9 +385,18 @@ function slug(text: string): string {
 }
 
 async function main() {
-  const existingJobs = await db.jobPosting.count();
-  if (existingJobs > 0 && !force) {
-    console.log(`Database already has ${existingJobs} jobs; skipping seed (use --force to reseed).`);
+  const [resumeCount, companyCount, jobCount, analysisCount] = await Promise.all([
+    db.resumeVersion.count(),
+    db.company.count(),
+    db.jobPosting.count(),
+    db.matchAnalysis.count(),
+  ]);
+  const existing = resumeCount + companyCount + jobCount + analysisCount;
+  if (existing > 0 && !force) {
+    console.log(
+      `Database already has data (${resumeCount} resumes, ${companyCount} companies, ` +
+        `${jobCount} jobs, ${analysisCount} analyses); skipping seed (use --force to reseed).`,
+    );
     await db.$disconnect();
     return;
   }
@@ -418,7 +427,7 @@ async function main() {
   const bags = new Map<string, Set<string>>();
   for (const r of resumes) bags.set(r.trackName, resumeBag(r));
 
-  let analysisCount = 0;
+  let runsCreated = 0;
   for (const [jobIndex, seedJob] of JOBS.entries()) {
     const companyKey = seedJob.company.toLowerCase().trim();
     const company = await db.company.upsert({
@@ -479,7 +488,7 @@ async function main() {
             createdAt: runDate,
           },
         });
-        analysisCount++;
+        runsCreated++;
         if (run === 1) {
           runs.push({ resumeTrack: resume.trackName, score, createdAt: runDate });
         }
@@ -504,7 +513,7 @@ async function main() {
     );
   }
 
-  console.log(`Done: ${JOBS.length} jobs, ${analysisCount} match analyses.`);
+  console.log(`Done: ${JOBS.length} jobs, ${runsCreated} match analyses.`);
   await db.$disconnect();
 }
 
