@@ -163,7 +163,13 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   const loaded = await loadJob(ctx);
   if (loaded.error) return loaded.error;
   try {
-    await db.jobPosting.delete({ where: { id: loaded.jobId } });
+    await db.$transaction(async (tx) => {
+      const job = await tx.jobPosting.delete({ where: { id: loaded.jobId } });
+      const remainingJobs = await tx.jobPosting.count({ where: { companyId: job.companyId } });
+      if (remainingJobs === 0) {
+        await tx.company.delete({ where: { id: job.companyId } });
+      }
+    });
     return Response.json({ deleted: true });
   } catch (err) {
     console.error("DELETE /api/jobs/[id] failed:", err);
