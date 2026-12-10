@@ -45,17 +45,18 @@ const httpUrl = z
   .string()
   .trim()
   .max(500, "Keep the link under 500 characters.")
-  .transform((v) => (/^https?:\/\//i.test(v) ? v : `https://${v}`))
+  .transform((v) => (v === "" || /^https?:\/\//i.test(v) ? v : `https://${v}`))
   .refine(
     (v) => {
+      if (v === "") return true;
       try {
-        new URL(v);
-        return true;
+        const url = new URL(v);
+        return url.hostname.includes(".");
       } catch {
         return false;
       }
     },
-    "Link must be a valid URL (e.g. https://company.com/careers).",
+    "Link must be a valid web address with a domain (e.g. https://company.com/careers).",
   );
 
 export const jobCreateSchema = z.object({
