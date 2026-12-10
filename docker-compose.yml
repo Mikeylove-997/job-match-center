@@ -22,9 +22,8 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/job_match_center
-      AI_PROVIDER: gemini
-      AI_MODEL: gemini-4-hydrogen
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
     ports:
       - "3000:3000"
     depends_on:

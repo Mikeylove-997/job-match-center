@@ -145,7 +145,7 @@ export function AddJobForm({
           Cancel
         </Button>
         <Button type="submit" busy={busy}>
-          Add job
+          Add & analyze
         </Button>
       </div>
     </form>

@@ -29,6 +29,17 @@ export default function NewJobPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to add job.");
       toast(`Job "${data.job.roleTitle}" added.`);
+      try {
+        const ares = await fetch(`/api/jobs/${data.job.id}/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        const adata = await ares.json();
+        if (ares.ok && adata.note) toast(adata.note);
+      } catch {
+        toast("Job saved, but analysis failed to start. Run it from the job page.", "error");
+      }
       router.push(`/jobs/${data.job.id}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to add job.", "error");

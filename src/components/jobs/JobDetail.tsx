@@ -25,6 +25,9 @@ export function JobDetail({ id }: { id: number }) {
   const [notesSaving, setNotesSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [resumes, setResumes] = useState<{ id: number; trackName: string }[]>([]);
+  const [resumeId, setResumeId] = useState("all");
+  const [analyzing, setAnalyzing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +53,44 @@ export function JobDetail({ id }: { id: number }) {
       cancelled = true;
     };
   }, [id, toast]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/resumes")
+      .then(async (res) => {
+        const body = await res.json();
+        if (res.ok && !cancelled) {
+          setResumes(body.resumes.map((r: { id: number; trackName: string }) => ({ id: r.id, trackName: r.trackName })));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function runAnalysis() {
+    setAnalyzing(true);
+    try {
+      const res = await fetch(`/api/jobs/${id}/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(resumeId === "all" ? {} : { resumeId: Number(resumeId) }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Analysis failed.");
+      toast(body.note ?? "Analysis complete.");
+      const refreshed = await fetch(`/api/jobs/${id}`);
+      if (refreshed.ok) {
+        const fresh = await refreshed.json();
+        setData(fresh);
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Analysis failed.", "error");
+    } finally {
+      setAnalyzing(false);
+    }
+  }
 
   async function patchJob(payload: Record<string, unknown>, successMessage: string) {
     const res = await fetch(`/api/jobs/${id}`, {
@@ -159,7 +200,28 @@ export function JobDetail({ id }: { id: number }) {
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-zinc-100">Resume matches</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-zinc-100">Resume matches</h2>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Resume to analyze against"
+              value={resumeId}
+              disabled={analyzing}
+              className={selectClasses}
+              onChange={(e) => setResumeId(e.target.value)}
+            >
+              <option value="all">All resumes</option>
+              {resumes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.trackName}
+                </option>
+              ))}
+            </select>
+            <Button busy={analyzing} onClick={runAnalysis}>
+              Analyze
+            </Button>
+          </div>
+        </div>
         {matches.length === 0 ? (
           <EmptyState
             title="No analyses yet"
