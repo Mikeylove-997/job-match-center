@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Job Match Center
 
-## Getting Started
+Match your resume versions against job postings (score + apply/consider/skip verdict,
+requirement checklist, strengths, gaps, fixes) and track every application in one place.
+Single-user app, no login. Final project for ISBA 2438.
 
-First, run the development server:
+## Requirements
+
+- Node.js 22+
+- Docker (for the PostgreSQL database)
+
+## Two ways to run
+
+### Dev mode — hot reload, use while building
+
+The database runs in Docker; the Next.js app runs on your host so code changes
+show up immediately.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install          # also runs `prisma generate` via postinstall
+npm run db:up        # start Postgres in Docker (persistent volume)
+cp .env.example .env # first time only; DATABASE_URL points at localhost:5432
+npm run db:migrate   # apply migrations
+npm run dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Seed (only seeds when the database is empty; reseed with `--force`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run db:seed                    # seeds an empty database
+npx tsx prisma/seed.ts --force     # wipe and reseed
+npm run db:reset                   # drop + re-migrate + seed from scratch
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Docker mode — full setup a grader would run
 
-## Learn More
+Builds the production image (multi-stage Dockerfile) and runs everything in
+Docker. On startup the app container applies migrations (`prisma migrate deploy`)
+and seeds when the database is empty; a seed failure never blocks startup.
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run docker:up    # = docker compose up --build -d → http://localhost:3000
+npm run docker:logs  # follow app logs
+npm run docker:down  # stop; add -v to also wipe the database volume
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Note: `docker compose up --build` rebuilds the image — run it after pulling code
+changes; an up-and-running container from an old build serves old code.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Environment variables
 
-## Deploy on Vercel
+Copy `.env.example` to `.env` (gitignored). Values:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `AI_PROVIDER` | `gemini` |
+| `AI_MODEL` | Gemini model id (server-side only) |
+| `GEMINI_API_KEY` | Gemini API key — never exposed to the browser |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Private resume seed data
+
+The seed script uses `prisma/seed-data/resumes.private.json` (gitignored) if it
+exists — put your real resume text there. It falls back to the committed
+`resumes.sample.json` placeholder data and logs which file it used. No personal
+contact details are stored in this repository.
+
+## Tech stack
+
+Next.js 16 (App Router, TypeScript) · Prisma 7 + PostgreSQL · Tailwind CSS 4 ·
+Recharts · Docker Compose · Gemini (server-side, env-configured)
