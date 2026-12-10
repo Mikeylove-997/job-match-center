@@ -1,0 +1,51 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AddJobForm, type AddJobFormValues } from "@/components/jobs/AddJobForm";
+import { useToast } from "@/components/ui/Toast";
+
+export default function NewJobPage() {
+  const toast = useToast();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(values: AddJobFormValues) {
+    setBusy(true);
+    try {
+      const body = {
+        companyName: values.companyName,
+        roleTitle: values.roleTitle,
+        link: values.link.trim() || undefined,
+        location: values.location.trim() || undefined,
+        description: values.description,
+        notes: values.notes.trim() || undefined,
+      };
+      const res = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed to add job.");
+      toast(`Job "${data.job.roleTitle}" added.`);
+      router.push(`/jobs/${data.job.id}`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to add job.", "error");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Add job</h1>
+      <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-5">
+        <AddJobForm
+          busy={busy}
+          onSubmit={handleSubmit}
+          onCancel={() => router.push("/jobs")}
+        />
+      </div>
+    </div>
+  );
+}

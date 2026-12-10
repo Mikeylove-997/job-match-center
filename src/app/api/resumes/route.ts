@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { errorResponse, firstIssueMessage } from "@/lib/http";
+import { latestPerJobResume } from "@/lib/match-stats";
 import { resumeCreateSchema } from "@/lib/validation";
 
 export async function GET() {
@@ -12,10 +13,7 @@ export async function GET() {
       orderBy: { createdAt: "asc" },
     });
 
-    const latest = new Map<string, { jobId: number; resumeId: number; score: number }>();
-    for (const a of analyses) {
-      latest.set(`${a.jobId}:${a.resumeId}`, { jobId: a.jobId, resumeId: a.resumeId, score: a.score });
-    }
+    const latest = latestPerJobResume(analyses);
 
     const byJob = new Map<number, { resumeId: number; score: number }[]>();
     for (const entry of latest.values()) {
