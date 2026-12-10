@@ -359,13 +359,21 @@ const JOBS: SeedJob[] = [
 type SampleFile = { resumes: SeedResume[] };
 
 function loadResumes(): SeedResume[] {
-  const path = join(__dirname, "seed-data", "resumes.sample.json");
+  const privatePath = join(__dirname, "seed-data", "resumes.private.json");
+  const samplePath = join(__dirname, "seed-data", "resumes.sample.json");
+  const usingPrivate = existsSync(privatePath);
+  const path = usingPrivate ? privatePath : samplePath;
+  console.log(
+    usingPrivate
+      ? "Using resumes.private.json (gitignored)."
+      : "Using resumes.sample.json (committed sample data).",
+  );
   if (!existsSync(path)) {
     throw new Error(`Missing seed data file: ${path}`);
   }
   const parsed = JSON.parse(readFileSync(path, "utf8")) as SampleFile;
   if (!Array.isArray(parsed.resumes) || parsed.resumes.length === 0) {
-    throw new Error("resumes.sample.json must contain a non-empty 'resumes' array");
+    throw new Error("Resume seed file must contain a non-empty 'resumes' array");
   }
   for (const r of parsed.resumes) {
     if (!r.trackName || !r.resumeText || !Array.isArray(r.keywords)) {

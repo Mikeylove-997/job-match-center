@@ -20,6 +20,9 @@
 # prisma generated client
 /src/generated/
 
+# private seed data (real resume text, never committed)
+prisma/seed-data/resumes.private.json
+
 # production
 /build
 
