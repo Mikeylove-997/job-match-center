@@ -222,6 +222,11 @@ export function JobDetail({ id }: { id: number }) {
             </Button>
           </div>
         </div>
+        {analyzing && (
+          <p className="rounded-lg border border-blue-900/40 bg-blue-950/30 px-4 py-3 text-sm text-blue-200">
+            Running analysis{resumeId === "all" ? " for all resumes" : ""}… AI runs can take up to a minute, please keep this page open.
+          </p>
+        )}
         {matches.length === 0 ? (
           <EmptyState
             title="No analyses yet"

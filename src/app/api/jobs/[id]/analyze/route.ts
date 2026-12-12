@@ -31,11 +31,15 @@ export async function POST(req: Request, ctx: Ctx) {
       return errorResponse(400, "This job has no description to analyze.");
     }
 
-    const resumes = parsed.data.resumeId
+    const wantsSpecificResume = Boolean(parsed.data.resumeId);
+    const resumes = wantsSpecificResume
       ? await db.resumeVersion.findMany({ where: { id: parsed.data.resumeId } })
       : await db.resumeVersion.findMany({ orderBy: { updatedAt: "desc" } });
     if (resumes.length === 0) {
-      return errorResponse(404, "Resume not found.");
+      return errorResponse(
+        wantsSpecificResume ? 404 : 409,
+        wantsSpecificResume ? "Resume not found." : "Add a resume first.",
+      );
     }
 
     const outcomes = await Promise.all(
@@ -48,36 +52,38 @@ export async function POST(req: Request, ctx: Ctx) {
       ),
     );
 
-    const created = [];
-    let firstNote: string | null = null;
-    let firstAiSummary: string | null = null;
-    for (const [i, outcome] of outcomes.entries()) {
-      const { score, verdict } = computeResult(outcome.checklist);
-      const row = await db.matchAnalysis.create({
-        data: {
-          jobId,
-          resumeId: resumes[i].id,
-          checklist: outcome.checklist,
-          strengths: outcome.strengths,
-          gaps: outcome.gaps,
-          fixes: outcome.fixes,
-          score,
-          verdict,
-          source: outcome.source,
-          resumeUpdatedAt: resumes[i].updatedAt,
-        },
-      });
-      created.push(row);
-      if (!firstNote && outcome.note) firstNote = outcome.note;
-      if (!firstAiSummary && outcome.aiSummary) firstAiSummary = outcome.aiSummary;
-    }
+    const firstNote = outcomes.find((o) => o.note)?.note ?? null;
+    const firstAiSummary = outcomes.find((o) => o.aiSummary)?.aiSummary ?? null;
 
-    if (firstAiSummary && !job.aiSummary) {
-      await db.jobPosting.update({
-        where: { id: jobId },
-        data: { aiSummary: firstAiSummary },
-      });
-    }
+    const created = await db.$transaction(async (tx) => {
+      const rows = [];
+      for (const [i, outcome] of outcomes.entries()) {
+        const { score, verdict } = computeResult(outcome.checklist);
+        rows.push(
+          await tx.matchAnalysis.create({
+            data: {
+              jobId,
+              resumeId: resumes[i].id,
+              checklist: outcome.checklist,
+              strengths: outcome.strengths,
+              gaps: outcome.gaps,
+              fixes: outcome.fixes,
+              score,
+              verdict,
+              source: outcome.source,
+              resumeUpdatedAt: resumes[i].updatedAt,
+            },
+          }),
+        );
+      }
+      if (firstAiSummary && !job.aiSummary) {
+        await tx.jobPosting.update({
+          where: { id: jobId },
+          data: { aiSummary: firstAiSummary },
+        });
+      }
+      return rows;
+    });
 
     return Response.json({
       analyzed: created.length,

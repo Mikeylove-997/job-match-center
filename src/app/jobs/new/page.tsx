@@ -57,6 +57,11 @@ export default function NewJobPage() {
           onCancel={() => router.push("/jobs")}
         />
       </div>
+      {busy && (
+        <p className="rounded-lg border border-blue-900/40 bg-blue-950/30 px-4 py-3 text-sm text-blue-200">
+          Saving the job and running the analysis — this can take up to a minute, please keep this page open.
+        </p>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { buildAnalysisPrompt } from "./prompt";
 import { aiAnalysisSchema, type AiAnalysis } from "./schema";
 
 const API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models";
-export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
 const TIMEOUT_MS = 90_000;
 
 export function isAiConfigured(): boolean {
