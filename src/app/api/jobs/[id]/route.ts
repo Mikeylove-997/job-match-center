@@ -49,6 +49,7 @@ export async function GET(_req: Request, ctx: Ctx) {
           score: a.score,
           verdict: a.verdict,
           source: a.source,
+          model: a.model,
           resumeUpdatedAt: a.resumeUpdatedAt,
           createdAt: a.createdAt,
         };
@@ -68,6 +69,7 @@ export async function GET(_req: Request, ctx: Ctx) {
         score: a.score,
         verdict: a.verdict,
         source: a.source,
+        model: a.model,
         resumeUpdatedAt: a.resumeUpdatedAt,
         createdAt: a.createdAt,
         resumeUpdatedSince: a.resumeUpdatedAt < a.resume.updatedAt,

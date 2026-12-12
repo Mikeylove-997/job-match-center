@@ -28,6 +28,7 @@ test("analyzeJobPosting falls back to keywords when GEMINI_API_KEY is unset", as
   try {
     const out = await analyzeJobPosting(JD, RESUME);
     assert.equal(out.source, "KEYWORD");
+    assert.equal(out.model, "keyword");
     assert.match(out.note ?? "", /GEMINI_API_KEY is not set/);
     assert.ok(out.checklist.length >= 1);
   } finally {

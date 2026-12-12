@@ -34,13 +34,24 @@ export function ScoreDelta({ score, prevScore }: { score: number; prevScore: num
   );
 }
 
-export function SourceBadge({ source }: { source: string }) {
-  return source === "KEYWORD" ? (
+export function SourceBadge({ source, model }: { source: string; model?: string | null }) {
+  if (source === "KEYWORD") {
+    return (
+      <span
+        className="rounded border border-amber-900/50 bg-amber-950/40 px-2 py-0.5 text-[11px] text-amber-300"
+        title="AI was unavailable for this run — scored by keyword matching"
+      >
+        keyword fallback
+      </span>
+    );
+  }
+  const hasModel = model && model !== "keyword";
+  return (
     <span
-      className="rounded border border-amber-900/50 bg-amber-950/40 px-2 py-0.5 text-[11px] text-amber-300"
-      title="AI was unavailable for this run — scored by keyword matching"
+      className="rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300"
+      title={hasModel ? `Produced by ${model}` : "Produced by AI (model not recorded)"}
     >
-      keyword fallback
+      {hasModel ? `AI · ${model}` : "AI"}
     </span>
-  ) : null;
+  );
 }

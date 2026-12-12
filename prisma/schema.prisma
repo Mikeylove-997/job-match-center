@@ -93,6 +93,7 @@ model MatchAnalysis {
   score           Int
   verdict         Verdict
   source          AnalysisSource
+  model           String            @default("keyword")
   resumeUpdatedAt DateTime
   createdAt       DateTime          @default(now())
 

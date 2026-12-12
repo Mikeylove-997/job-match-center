@@ -36,6 +36,7 @@ export type JobMatch = {
   score: number;
   verdict: string;
   source: string;
+  model: string;
   resumeUpdatedAt: string;
   createdAt: string;
 };
@@ -51,6 +52,7 @@ export type HistoryRun = {
   score: number;
   verdict: string;
   source: string;
+  model: string;
   resumeUpdatedAt: string;
   createdAt: string;
   resumeUpdatedSince: boolean;

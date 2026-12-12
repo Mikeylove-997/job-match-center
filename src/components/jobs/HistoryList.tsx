@@ -26,7 +26,7 @@ export function HistoryList({ runs }: { runs: HistoryRun[] }) {
                 {run.score}
               </span>
               <VerdictBadge verdict={run.verdict} />
-              <SourceBadge source={run.source} />
+              <SourceBadge source={run.source} model={run.model} />
             </div>
             <div className="flex items-center gap-3">
               {run.resumeUpdatedSince && (

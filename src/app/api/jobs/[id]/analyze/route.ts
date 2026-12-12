@@ -71,6 +71,7 @@ export async function POST(req: Request, ctx: Ctx) {
               score,
               verdict,
               source: outcome.source,
+              model: outcome.model,
               resumeUpdatedAt: resumes[i].updatedAt,
             },
           }),
@@ -95,6 +96,7 @@ export async function POST(req: Request, ctx: Ctx) {
         score: a.score,
         verdict: a.verdict,
         source: a.source,
+        model: a.model,
         createdAt: a.createdAt,
       })),
     });

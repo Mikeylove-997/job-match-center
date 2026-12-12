@@ -9,6 +9,10 @@ export function isAiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
+export function currentModelName(): string {
+  return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+}
+
 const responseSchema = {
   type: "OBJECT",
   properties: {
@@ -47,7 +51,7 @@ export async function analyzeWithGemini(
 ): Promise<AiAnalysis> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not set.");
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const model = currentModelName();
   const { system, user } = buildAnalysisPrompt(jdText, resume);
 
   const controller = new AbortController();

@@ -420,6 +420,7 @@ async function main() {
             score,
             verdict,
             source: "KEYWORD",
+            model: "keyword",
             resumeUpdatedAt: snapshot,
             createdAt: runDate,
           },

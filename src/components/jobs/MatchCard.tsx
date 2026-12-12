@@ -33,7 +33,7 @@ export function MatchCard({ match, isBestFit }: { match: JobMatch; isBestFit: bo
           </span>
           <div className="flex items-center gap-1.5">
             <VerdictBadge verdict={match.verdict} />
-            <SourceBadge source={match.source} />
+            <SourceBadge source={match.source} model={match.model} />
           </div>
         </div>
       </div>
