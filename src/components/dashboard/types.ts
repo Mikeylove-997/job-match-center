@@ -2,6 +2,7 @@ export type DashboardData = {
   totals: {
     jobs: number;
     analyzedJobs: number;
+    applied: number;
     resumes: number;
     analyses: number;
     offers: number;
@@ -9,7 +10,15 @@ export type DashboardData = {
   };
   statusCounts: Record<string, number>;
   verdictCounts: Record<string, number>;
-  timeline: { track: string; points: { date: string; score: number }[] }[];
+  avgByTrack: { track: string; runs: number; avg: number | null }[];
+  interviewStats: {
+    applied: number;
+    interviewReached: number;
+    rate: number | null;
+    byResume: { track: string; applied: number; interviewReached: number; rate: number | null }[];
+    byScoreRange: { range: string; applied: number; interviewReached: number; rate: number | null }[];
+  };
+  weeklyAdds: { week: string; count: number }[];
   topGaps: { text: string; count: number }[];
   recentRuns: {
     id: number;

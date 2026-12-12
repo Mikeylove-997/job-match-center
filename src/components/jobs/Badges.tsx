@@ -45,13 +45,13 @@ export function SourceBadge({ source, model }: { source: string; model?: string 
       </span>
     );
   }
-  const hasModel = model && model !== "keyword";
+  const known = Boolean(model) && model !== "keyword" && model !== "unknown";
   return (
     <span
       className="rounded border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300"
-      title={hasModel ? `Produced by ${model}` : "Produced by AI (model not recorded)"}
+      title={known ? `Produced by ${model}` : "Produced by AI (model not recorded)"}
     >
-      {hasModel ? `AI · ${model}` : "AI"}
+      {known ? `AI · ${model}` : "AI · unknown model"}
     </span>
   );
 }
