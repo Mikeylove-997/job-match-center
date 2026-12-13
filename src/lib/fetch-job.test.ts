@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { extractText, extractTitle } from "./fetch-job";
+import { extractJobMeta, extractText, extractTitle } from "./fetch-job";
 
 const PAGE = [
   "<html><head><title>Senior Data Analyst, Growth - Acme Corp | Careers</title>",
@@ -45,4 +45,46 @@ test("extractText normalizes whitespace", () => {
   const text = extractText("<p>A</p><p>B</p>\n\n\n<p>C</p>");
   assert.equal(text, "A\nB\n\nC");
   assert.equal(extractText("<p>Single   spaces\t\tkept tidy</p>"), "Single spaces kept tidy");
+});
+
+const JSON_LD = JSON.stringify({
+  "@context": "https://schema.org/",
+  "@graph": [
+    { "@type": "Organization", name: "Globex HR" },
+    {
+      "@type": "JobPosting",
+      name: "PM, Growth",
+      hiringOrganization: { "@type": "Organization", name: "Globex" },
+      jobLocation: [{ "@type": "Place", address: { addressLocality: "Springfield", addressRegion: "OR" } }],
+    },
+  ],
+});
+
+const JSONLD_PAGE = [
+  "<html><head><title>PM, Growth - Globex | Careers</title>",
+  `<script type="application/ld+json">${JSON_LD}</script>`,
+  "</head><body><main><p>Role description text with enough content for the extractor to accept it here.</p></main></body></html>",
+].join("");
+
+test("extractJobMeta pulls company, role, and location from JSON-LD JobPosting", () => {
+  const meta = extractJobMeta(JSONLD_PAGE);
+  assert.equal(meta.roleTitle, "PM, Growth");
+  assert.equal(meta.company, "Globex");
+  assert.equal(meta.location, "Springfield, OR");
+});
+
+test("extractJobMeta falls back to og:site_name for the company", () => {
+  const meta = extractJobMeta(
+    '<html><head><meta property="og:site_name" content="Initech Careers"/><title>Analyst</title></head><body></body></html>',
+  );
+  assert.equal(meta.company, "Initech Careers");
+  assert.equal(meta.roleTitle, "Analyst");
+  assert.equal(meta.location, null);
+});
+
+test("extractJobMeta returns nulls for pages without structured data", () => {
+  const meta = extractJobMeta("<html><body><p>Just text.</p></body></html>");
+  assert.equal(meta.roleTitle, null);
+  assert.equal(meta.company, null);
+  assert.equal(meta.location, null);
 });

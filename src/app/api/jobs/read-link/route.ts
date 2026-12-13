@@ -25,7 +25,13 @@ export async function POST(req: Request) {
         message: "Couldn't read this page — paste the description below.",
       });
     }
-    return Response.json({ ok: true, roleTitle: fetched.roleTitle, description: fetched.description });
+    return Response.json({
+      ok: true,
+      roleTitle: fetched.roleTitle,
+      company: fetched.company,
+      location: fetched.location,
+      description: fetched.description,
+    });
   } catch (err) {
     console.error("POST /api/jobs/read-link failed:", err instanceof Error ? err.message : err);
     return Response.json({

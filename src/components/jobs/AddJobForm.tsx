@@ -14,8 +14,14 @@ export type AddJobFormValues = {
 
 const inputClasses =
   "w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-blue-500 focus:outline-none";
+const inputErrorClasses =
+  "w-full rounded-md border border-red-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 focus:outline-none";
+
+type FieldErrors = { companyName?: string; roleTitle?: string; description?: string };
 
 type CompanySuggestion = { id: number; name: string };
+
+const REQUIRED_ORDER = ["companyName", "roleTitle", "description"] as const;
 
 export function AddJobForm({
   busy,
@@ -35,6 +41,7 @@ export function AddJobForm({
   const [companies, setCompanies] = useState<CompanySuggestion[]>([]);
   const [reading, setReading] = useState(false);
   const [readNote, setReadNote] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +55,7 @@ export function AddJobForm({
       setNotes("");
       setReading(false);
       setReadNote(null);
+      setErrors({});
     });
     return () => {
       cancelled = true;
@@ -66,6 +74,15 @@ export function AddJobForm({
       cancelled = true;
     };
   }, []);
+
+  function clearError(field: keyof FieldErrors) {
+    setErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
 
   async function readFromLink() {
     if (!link.trim() || reading) return;
@@ -88,7 +105,10 @@ export function AddJobForm({
       }
       if (body.description) setDescription(body.description);
       if (body.roleTitle && !roleTitle.trim()) setRoleTitle(body.roleTitle);
-      setReadNote("Read the page — check the description before adding.");
+      if (body.company && !companyName.trim()) setCompanyName(body.company);
+      if (body.location && !location.trim()) setLocation(body.location);
+      setErrors({});
+      setReadNote("Read the page — check the fields before adding.");
     } catch {
       setReadNote("Couldn't read this page — paste the description below.");
     } finally {
@@ -96,17 +116,24 @@ export function AddJobForm({
     }
   }
 
-  const valid = companyName.trim() && roleTitle.trim() && description.trim();
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const nextErrors: FieldErrors = {};
+    if (!companyName.trim()) nextErrors.companyName = "Company name is required.";
+    if (!roleTitle.trim()) nextErrors.roleTitle = "Role title is required.";
+    if (!description.trim()) nextErrors.description = "Job description is required.";
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      const first = REQUIRED_ORDER.find((field) => nextErrors[field]);
+      if (first) document.getElementById(first)?.focus();
+      return;
+    }
+    onSubmit({ link, companyName, roleTitle, location, description, notes });
+  }
 
   return (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!valid || busy) return;
-        onSubmit({ link, companyName, roleTitle, location, description, notes });
-      }}
-    >
+    <form className="space-y-4" onSubmit={handleSubmit}>
       <div>
         <label htmlFor="link" className="mb-1 block text-xs font-medium text-zinc-400">
           Job link (optional)
@@ -119,7 +146,7 @@ export function AddJobForm({
               setLink(e.target.value);
               if (readNote) setReadNote(null);
             }}
-            placeholder="https://company.com/careers/role"
+            placeholder="e.g. https://company.com/careers/role"
             className={inputClasses}
           />
           <Button type="button" variant="secondary" busy={reading} onClick={readFromLink} disabled={!link.trim()}>
@@ -135,16 +162,26 @@ export function AddJobForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="companyName" className="mb-1 block text-xs font-medium text-zinc-400">
-            Company (pick an existing one or type a new name)
+            Company (pick an existing one or type a new name) <span className="text-red-400">*</span>
           </label>
           <input
             id="companyName"
             value={companyName}
-            onChange={(e) => setCompanyName(e.target.value)}
+            onChange={(e) => {
+              setCompanyName(e.target.value);
+              clearError("companyName");
+            }}
             list="company-suggestions"
-            placeholder="Google"
-            className={inputClasses}
+            placeholder="e.g. Google"
+            className={errors.companyName ? inputErrorClasses : inputClasses}
+            aria-invalid={Boolean(errors.companyName)}
+            aria-describedby={errors.companyName ? "companyName-error" : undefined}
           />
+          {errors.companyName && (
+            <p id="companyName-error" className="mt-1 text-xs text-red-400">
+              {errors.companyName}
+            </p>
+          )}
           <datalist id="company-suggestions">
             {companies.map((c) => (
               <option key={c.id} value={c.name} />
@@ -153,15 +190,25 @@ export function AddJobForm({
         </div>
         <div>
           <label htmlFor="roleTitle" className="mb-1 block text-xs font-medium text-zinc-400">
-            Role title
+            Role title <span className="text-red-400">*</span>
           </label>
           <input
             id="roleTitle"
             value={roleTitle}
-            onChange={(e) => setRoleTitle(e.target.value)}
-            placeholder="Data Analyst, Growth"
-            className={inputClasses}
+            onChange={(e) => {
+              setRoleTitle(e.target.value);
+              clearError("roleTitle");
+            }}
+            placeholder="e.g. Data Analyst, Growth"
+            className={errors.roleTitle ? inputErrorClasses : inputClasses}
+            aria-invalid={Boolean(errors.roleTitle)}
+            aria-describedby={errors.roleTitle ? "roleTitle-error" : undefined}
           />
+          {errors.roleTitle && (
+            <p id="roleTitle-error" className="mt-1 text-xs text-red-400">
+              {errors.roleTitle}
+            </p>
+          )}
         </div>
       </div>
       <div>
@@ -172,22 +219,32 @@ export function AddJobForm({
           id="location"
           value={location}
           onChange={(e) => setLocation(e.target.value)}
-          placeholder="San Francisco, CA (hybrid)"
+          placeholder="e.g. San Francisco, CA (hybrid)"
           className={inputClasses}
         />
       </div>
       <div>
         <label htmlFor="description" className="mb-1 block text-xs font-medium text-zinc-400">
-          Job description
+          Job description <span className="text-red-400">*</span>
         </label>
         <textarea
           id="description"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            clearError("description");
+          }}
           rows={10}
           placeholder="Paste the full job description here…"
-          className={inputClasses}
+          className={errors.description ? inputErrorClasses : inputClasses}
+          aria-invalid={Boolean(errors.description)}
+          aria-describedby={errors.description ? "description-error" : undefined}
         />
+        {errors.description && (
+          <p id="description-error" className="mt-1 text-xs text-red-400">
+            {errors.description}
+          </p>
+        )}
       </div>
       <div>
         <label htmlFor="notes" className="mb-1 block text-xs font-medium text-zinc-400">
@@ -207,7 +264,7 @@ export function AddJobForm({
           Cancel
         </Button>
         <Button type="submit" busy={busy}>
-          Add & analyze
+          Add &amp; analyze
         </Button>
       </div>
     </form>
