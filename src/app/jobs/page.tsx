@@ -41,9 +41,14 @@ export default function JobsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">Jobs</h1>
-        <Link href="/jobs/new">
-          <Button>Add &amp; analyze</Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <a href="/api/jobs/export" download>
+            <Button variant="secondary">Export CSV</Button>
+          </a>
+          <Link href="/jobs/new">
+            <Button>Add &amp; analyze</Button>
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
