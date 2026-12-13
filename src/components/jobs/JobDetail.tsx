@@ -26,7 +26,7 @@ export function JobDetail({ id }: { id: number }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [resumes, setResumes] = useState<{ id: number; trackName: string }[]>([]);
-  const [resumeId, setResumeId] = useState("all");
+  const [selectedResumeIds, setSelectedResumeIds] = useState<number[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
 
   useEffect(() => {
@@ -60,7 +60,12 @@ export function JobDetail({ id }: { id: number }) {
       .then(async (res) => {
         const body = await res.json();
         if (res.ok && !cancelled) {
-          setResumes(body.resumes.map((r: { id: number; trackName: string }) => ({ id: r.id, trackName: r.trackName })));
+          const options = body.resumes.map((r: { id: number; trackName: string }) => ({
+            id: r.id,
+            trackName: r.trackName,
+          }));
+          setResumes(options);
+          setSelectedResumeIds(options.map((r: { id: number }) => r.id));
         }
       })
       .catch(() => {});
@@ -70,12 +75,16 @@ export function JobDetail({ id }: { id: number }) {
   }, []);
 
   async function runAnalysis() {
+    if (selectedResumeIds.length === 0) {
+      toast("Pick at least one resume.", "error");
+      return;
+    }
     setAnalyzing(true);
     try {
       const res = await fetch(`/api/jobs/${id}/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(resumeId === "all" ? {} : { resumeId: Number(resumeId) }),
+        body: JSON.stringify({ resumeIds: selectedResumeIds }),
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Analysis failed.");
@@ -202,29 +211,39 @@ export function JobDetail({ id }: { id: number }) {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-zinc-100">Resume matches</h2>
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Resume to analyze against"
-              value={resumeId}
-              disabled={analyzing}
-              className={selectClasses}
-              onChange={(e) => setResumeId(e.target.value)}
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              className={`flex flex-wrap items-center gap-3 rounded-md border border-zinc-700 px-3 py-1.5 ${
+                analyzing ? "opacity-60" : ""
+              }`}
             >
-              <option value="all">All resumes</option>
               {resumes.map((r) => (
-                <option key={r.id} value={r.id}>
+                <label key={r.id} className="flex cursor-pointer items-center gap-1.5 text-sm text-zinc-200">
+                  <input
+                    type="checkbox"
+                    checked={selectedResumeIds.includes(r.id)}
+                    disabled={analyzing}
+                    onChange={(e) =>
+                      setSelectedResumeIds((prev) =>
+                        e.target.checked ? [...prev, r.id] : prev.filter((x) => x !== r.id),
+                      )
+                    }
+                    className="size-4 accent-blue-500"
+                  />
                   {r.trackName}
-                </option>
+                </label>
               ))}
-            </select>
+            </div>
             <Button busy={analyzing} onClick={runAnalysis}>
-              Analyze
+              Re-analyze
             </Button>
           </div>
         </div>
         {analyzing && (
           <p className="rounded-lg border border-blue-900/40 bg-blue-950/30 px-4 py-3 text-sm text-blue-200">
-            Running analysis{resumeId === "all" ? " for all resumes" : ""}… AI runs can take up to a minute, please keep this page open.
+            Analyzing against {selectedResumeIds.length}{" "}
+            {selectedResumeIds.length === 1 ? "resume" : "resumes"}… AI runs can take up to a minute, please keep this
+            page open.
           </p>
         )}
         {matches.length === 0 ? (

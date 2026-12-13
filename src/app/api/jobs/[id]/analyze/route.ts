@@ -8,6 +8,7 @@ type Ctx = RouteContext<"/api/jobs/[id]/analyze">;
 
 const analyzeBodySchema = z.object({
   resumeId: z.number().int().positive().optional(),
+  resumeIds: z.array(z.number().int().positive()).optional(),
 });
 
 export async function POST(req: Request, ctx: Ctx) {
@@ -31,15 +32,22 @@ export async function POST(req: Request, ctx: Ctx) {
       return errorResponse(400, "This job has no description to analyze.");
     }
 
-    const wantsSpecificResume = Boolean(parsed.data.resumeId);
-    const resumes = wantsSpecificResume
-      ? await db.resumeVersion.findMany({ where: { id: parsed.data.resumeId } })
-      : await db.resumeVersion.findMany({ orderBy: { updatedAt: "desc" } });
-    if (resumes.length === 0) {
-      return errorResponse(
-        wantsSpecificResume ? 404 : 409,
-        wantsSpecificResume ? "Resume not found." : "Add a resume first.",
-      );
+    let resumes;
+    if (parsed.data.resumeIds) {
+      const ids = [...new Set(parsed.data.resumeIds)];
+      if (ids.length === 0) return errorResponse(400, "Pick at least one resume.");
+      const found = await db.resumeVersion.findMany({
+        where: { id: { in: ids } },
+        orderBy: { updatedAt: "desc" },
+      });
+      if (found.length !== ids.length) return errorResponse(404, "Resume not found.");
+      resumes = found;
+    } else if (parsed.data.resumeId) {
+      resumes = await db.resumeVersion.findMany({ where: { id: parsed.data.resumeId } });
+      if (resumes.length === 0) return errorResponse(404, "Resume not found.");
+    } else {
+      resumes = await db.resumeVersion.findMany({ orderBy: { updatedAt: "desc" } });
+      if (resumes.length === 0) return errorResponse(409, "Add a resume first.");
     }
 
     const outcomes = await Promise.all(

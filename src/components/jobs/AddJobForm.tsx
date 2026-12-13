@@ -10,6 +10,7 @@ export type AddJobFormValues = {
   location: string;
   description: string;
   notes: string;
+  resumeIds: number[];
 };
 
 const inputClasses =
@@ -17,11 +18,13 @@ const inputClasses =
 const inputErrorClasses =
   "w-full rounded-md border border-red-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 focus:outline-none";
 
-type FieldErrors = { companyName?: string; roleTitle?: string; description?: string };
+type FieldErrors = { companyName?: string; roleTitle?: string; description?: string; resumeIds?: string };
 
 type CompanySuggestion = { id: number; name: string };
 
 const REQUIRED_ORDER = ["companyName", "roleTitle", "description"] as const;
+
+type ResumeOption = { id: number; trackName: string };
 
 export function AddJobForm({
   busy,
@@ -39,6 +42,8 @@ export function AddJobForm({
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [companies, setCompanies] = useState<CompanySuggestion[]>([]);
+  const [resumes, setResumes] = useState<ResumeOption[]>([]);
+  const [selectedResumeIds, setSelectedResumeIds] = useState<number[]>([]);
   const [reading, setReading] = useState(false);
   const [readNote, setReadNote] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -68,6 +73,26 @@ export function AddJobForm({
       .then(async (res) => {
         const data = await res.json();
         if (res.ok && !cancelled) setCompanies(data.companies);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/resumes")
+      .then(async (res) => {
+        const data = await res.json();
+        if (res.ok && !cancelled) {
+          const options: ResumeOption[] = data.resumes.map((r: { id: number; trackName: string }) => ({
+            id: r.id,
+            trackName: r.trackName,
+          }));
+          setResumes(options);
+          setSelectedResumeIds(options.map((r) => r.id));
+        }
       })
       .catch(() => {});
     return () => {
@@ -116,6 +141,11 @@ export function AddJobForm({
     }
   }
 
+  function toggleResume(id: number, checked: boolean) {
+    setSelectedResumeIds((prev) => (checked ? [...prev, id] : prev.filter((x) => x !== id)));
+    clearError("resumeIds");
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -123,13 +153,21 @@ export function AddJobForm({
     if (!companyName.trim()) nextErrors.companyName = "Company name is required.";
     if (!roleTitle.trim()) nextErrors.roleTitle = "Role title is required.";
     if (!description.trim()) nextErrors.description = "Job description is required.";
+    if (resumes.length > 0 && selectedResumeIds.length === 0) {
+      nextErrors.resumeIds = "Pick at least one resume.";
+    }
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       const first = REQUIRED_ORDER.find((field) => nextErrors[field]);
-      if (first) document.getElementById(first)?.focus();
+      if (first) {
+        document.getElementById(first)?.focus();
+      } else if (nextErrors.resumeIds) {
+        document.getElementById("resume-checkboxes")?.scrollIntoView({ block: "center" });
+        document.querySelector<HTMLInputElement>('input[name="resume-option"]')?.focus();
+      }
       return;
     }
-    onSubmit({ link, companyName, roleTitle, location, description, notes });
+    onSubmit({ link, companyName, roleTitle, location, description, notes, resumeIds: selectedResumeIds });
   }
 
   return (
@@ -246,6 +284,39 @@ export function AddJobForm({
           </p>
         )}
       </div>
+      {resumes.length > 0 && (
+        <div>
+          <span className="mb-1 block text-xs font-medium text-zinc-400">
+            Resumes to analyze <span className="text-red-400">*</span>
+          </span>
+          <div
+            id="resume-checkboxes"
+            className={`flex flex-wrap gap-3 rounded-md border px-3 py-2.5 ${
+              errors.resumeIds ? "border-red-700" : "border-zinc-700"
+            }`}
+            aria-describedby={errors.resumeIds ? "resumeIds-error" : undefined}
+          >
+            {resumes.map((r) => (
+              <label key={r.id} className="flex cursor-pointer items-center gap-1.5 text-sm text-zinc-200">
+                <input
+                  type="checkbox"
+                  name="resume-option"
+                  checked={selectedResumeIds.includes(r.id)}
+                  disabled={busy}
+                  onChange={(e) => toggleResume(r.id, e.target.checked)}
+                  className="size-4 accent-blue-500"
+                />
+                {r.trackName}
+              </label>
+            ))}
+          </div>
+          {errors.resumeIds && (
+            <p id="resumeIds-error" className="mt-1 text-xs text-red-400">
+              {errors.resumeIds}
+            </p>
+          )}
+        </div>
+      )}
       <div>
         <label htmlFor="notes" className="mb-1 block text-xs font-medium text-zinc-400">
           Notes (optional)

@@ -9,6 +9,7 @@ export default function NewJobPage() {
   const toast = useToast();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [pendingResumeCount, setPendingResumeCount] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -22,6 +23,7 @@ export default function NewJobPage() {
 
   async function handleSubmit(values: AddJobFormValues) {
     setBusy(true);
+    setPendingResumeCount(values.resumeIds.length);
     try {
       const body = {
         companyName: values.companyName,
@@ -43,10 +45,11 @@ export default function NewJobPage() {
         const ares = await fetch(`/api/jobs/${data.job.id}/analyze`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
+          body: JSON.stringify(values.resumeIds.length > 0 ? { resumeIds: values.resumeIds } : {}),
         });
         const adata = await ares.json();
         if (ares.ok && adata.note) toast(adata.note);
+        else if (!ares.ok) toast(adata.error ?? "Analysis failed. Run it from the job page.", "error");
       } catch {
         toast("Job saved, but analysis failed to start. Run it from the job page.", "error");
       }
@@ -70,7 +73,12 @@ export default function NewJobPage() {
       </div>
       {busy && (
         <p className="rounded-lg border border-blue-900/40 bg-blue-950/30 px-4 py-3 text-sm text-blue-200">
-          Saving the job and running the analysis — this can take up to a minute, please keep this page open.
+          {pendingResumeCount
+            ? `Saving the job and analyzing against ${pendingResumeCount} ${
+                pendingResumeCount === 1 ? "resume" : "resumes"
+              }…`
+            : "Saving the job…"}{" "}
+          AI runs can take up to a minute, please keep this page open.
         </p>
       )}
     </div>
