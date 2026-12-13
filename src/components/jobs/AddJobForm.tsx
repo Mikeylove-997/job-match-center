@@ -38,6 +38,24 @@ export function AddJobForm({
 
   useEffect(() => {
     let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setLink("");
+      setCompanyName("");
+      setRoleTitle("");
+      setLocation("");
+      setDescription("");
+      setNotes("");
+      setReading(false);
+      setReadNote(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     fetch("/api/companies")
       .then(async (res) => {
         const data = await res.json();

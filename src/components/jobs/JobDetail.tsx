@@ -304,6 +304,7 @@ export function JobDetail({ id }: { id: number }) {
         busy={deleteBusy}
         onConfirm={async () => {
           setDeleteBusy(true);
+          setConfirmDelete(false);
           try {
             const res = await fetch(`/api/jobs/${id}`, { method: "DELETE" });
             const body = await res.json();
@@ -312,6 +313,7 @@ export function JobDetail({ id }: { id: number }) {
             router.push("/jobs");
           } catch (err) {
             toast(err instanceof Error ? err.message : "Failed to delete job.", "error");
+          } finally {
             setDeleteBusy(false);
           }
         }}

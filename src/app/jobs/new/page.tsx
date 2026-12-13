@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AddJobForm, type AddJobFormValues } from "@/components/jobs/AddJobForm";
 import { useToast } from "@/components/ui/Toast";
 
@@ -9,6 +9,16 @@ export default function NewJobPage() {
   const toast = useToast();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) setBusy(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleSubmit(values: AddJobFormValues) {
     setBusy(true);
@@ -43,6 +53,7 @@ export default function NewJobPage() {
       router.push(`/jobs/${data.job.id}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to add job.", "error");
+    } finally {
       setBusy(false);
     }
   }
