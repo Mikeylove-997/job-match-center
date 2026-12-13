@@ -50,15 +50,16 @@ export async function POST(req: Request, ctx: Ctx) {
       if (resumes.length === 0) return errorResponse(409, "Add a resume first.");
     }
 
-    const outcomes = await Promise.all(
-      resumes.map((resume) =>
-        analyzeJobPosting(job.description, {
+    const outcomes: Awaited<ReturnType<typeof analyzeJobPosting>>[] = [];
+    for (const resume of resumes) {
+      outcomes.push(
+        await analyzeJobPosting(job.description, {
           trackName: resume.trackName,
           resumeText: resume.resumeText,
           keywords: resume.keywords,
         }),
-      ),
-    );
+      );
+    }
 
     const firstNote = outcomes.find((o) => o.note)?.note ?? null;
     const firstAiSummary = outcomes.find((o) => o.aiSummary)?.aiSummary ?? null;

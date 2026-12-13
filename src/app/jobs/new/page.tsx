@@ -78,7 +78,7 @@ export default function NewJobPage() {
                 pendingResumeCount === 1 ? "resume" : "resumes"
               }…`
             : "Saving the job…"}{" "}
-          AI runs can take up to a minute, please keep this page open.
+          AI runs can take a few minutes, please keep this page open.
         </p>
       )}
     </div>

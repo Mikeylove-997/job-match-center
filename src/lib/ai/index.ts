@@ -1,6 +1,6 @@
 import type { ChecklistItem } from "../scoring";
 import { keywordFallback } from "../keyword";
-import { analyzeWithGemini, currentModelName, isAiConfigured } from "./gemini";
+import { GeminiError, analyzeWithGemini, currentModelName, isAiConfigured } from "./gemini";
 
 export type AnalysisOutcome = {
   aiSummary: string | null;
@@ -22,17 +22,20 @@ export async function analyzeJobPosting(
       const ai = await analyzeWithGemini(jdText, resume);
       return { ...ai, source: "AI", model: currentModelName(), note: null };
     } catch (err) {
-      console.error(
-        "[ai] Gemini analysis failed, using keyword fallback:",
-        err instanceof Error ? err.message : err,
-      );
+      const reason =
+        err instanceof GeminiError
+          ? err.reason
+          : err instanceof Error
+            ? err.message
+            : "an unexpected error occurred";
+      console.error("[ai] Gemini analysis failed, using keyword fallback:", err);
       const fallback = keywordFallback(jdText, resume);
       return {
         aiSummary: null,
         ...fallback,
         source: "KEYWORD",
         model: "keyword",
-        note: "AI analysis failed, so this run used keyword matching instead.",
+        note: `AI analysis failed (${reason}), so this run used keyword matching instead.`,
       };
     }
   }

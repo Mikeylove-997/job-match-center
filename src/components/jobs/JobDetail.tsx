@@ -242,7 +242,7 @@ export function JobDetail({ id }: { id: number }) {
         {analyzing && (
           <p className="rounded-lg border border-blue-900/40 bg-blue-950/30 px-4 py-3 text-sm text-blue-200">
             Analyzing against {selectedResumeIds.length}{" "}
-            {selectedResumeIds.length === 1 ? "resume" : "resumes"}… AI runs can take up to a minute, please keep this
+            {selectedResumeIds.length === 1 ? "resume" : "resumes"}… AI runs can take a few minutes, please keep this
             page open.
           </p>
         )}
