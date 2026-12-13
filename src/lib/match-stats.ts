@@ -25,3 +25,13 @@ export function previousRun<T extends AnalysisLite>(analyses: T[], jobId: number
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   return runs[1] ?? null;
 }
+
+export function bestAnalysis<T extends AnalysisLite>(candidates: T[]): T | null {
+  let best: T | null = null;
+  for (const c of candidates) {
+    if (!best || c.score > best.score || (c.score === best.score && c.createdAt > best.createdAt)) {
+      best = c;
+    }
+  }
+  return best;
+}

@@ -110,6 +110,7 @@ export function extractJobMeta(html: string): {
       html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:site_name["']/i);
     company = ogSite ? decodeEntities(ogSite[1]).trim().slice(0, 200) || null : null;
   }
+  roleTitle ??= extractTitle(html);
   return { roleTitle, company, location };
 }
 

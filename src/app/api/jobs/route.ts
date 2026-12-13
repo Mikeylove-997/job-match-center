@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { errorResponse, firstIssueMessage } from "@/lib/http";
+import { bestAnalysis, latestPerJobResume } from "@/lib/match-stats";
 import { JOB_STATUS_VALUES, type JobStatusValue } from "@/lib/status";
 import { jobCreateSchema } from "@/lib/validation";
 
@@ -32,19 +33,11 @@ export async function GET(req: Request) {
       orderBy: { createdAt: "asc" },
     });
 
-    const latest = new Map<string, (typeof analyses)[number]>();
-    for (const a of analyses) {
-      latest.set(`${a.jobId}:${a.resumeId}`, a);
-    }
+    const latest = latestPerJobResume(analyses);
 
     const jobsWithBest = jobs.map((job) => {
       const candidates = [...latest.values()].filter((a) => a.jobId === job.id);
-      let best: (typeof analyses)[number] | null = null;
-      for (const c of candidates) {
-        if (!best || c.score > best.score || (c.score === best.score && c.createdAt > best.createdAt)) {
-          best = c;
-        }
-      }
+      const best = bestAnalysis(candidates);
       const prev = best
         ? analyses
             .filter((a) => a.jobId === job.id && a.resumeId === best.resumeId && a.createdAt < best.createdAt)

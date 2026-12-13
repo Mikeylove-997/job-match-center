@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { toCsv } from "@/lib/csv";
 import { errorResponse } from "@/lib/http";
+import { bestAnalysis, latestPerJobResume } from "@/lib/match-stats";
 import { JOB_STATUS_VALUES, jobStatusLabel, type JobStatusValue } from "@/lib/status";
 
 function dateOnly(value: Date | null): string {
@@ -64,23 +65,14 @@ export async function GET(req: Request) {
       });
     }
 
-    const latest = new Map<string, (typeof analyses)[number]>();
-    for (const a of analyses) {
-      latest.set(`${a.jobId}:${a.resumeId}`, a);
-    }
+    const latest = latestPerJobResume(analyses);
     const runCounts = new Map<number, number>();
     for (const a of analyses) {
       runCounts.set(a.jobId, (runCounts.get(a.jobId) ?? 0) + 1);
     }
 
     const rows = jobs.map((job) => {
-      const candidates = [...latest.values()].filter((a) => a.jobId === job.id);
-      let best: (typeof analyses)[number] | null = null;
-      for (const c of candidates) {
-        if (!best || c.score > best.score || (c.score === best.score && c.createdAt > best.createdAt)) {
-          best = c;
-        }
-      }
+      const best = bestAnalysis([...latest.values()].filter((a) => a.jobId === job.id));
       const strengths = best ? ((best.strengths as string[] | null) ?? []).slice(0, 3).join("; ") : "";
       return [
         job.company.name,

@@ -1,8 +1,26 @@
 # Job Match Center
 
-Match your resume versions against job postings (score + apply/consider/skip verdict,
-requirement checklist, strengths, gaps, fixes) and track every application in one place.
-Single-user app, no login. Final project for ISBA 2438.
+Paste a job posting, and the app scores every resume version you have against it —
+a 0–100 score, an Apply / Consider / Skip verdict, a requirement checklist,
+strengths to emphasize, gaps to fix, and suggested bullet rewrites. Track each
+job through a pipeline (Saved → Ready to apply → Applied → Interviewing →
+Offer → Rejected), see which resume performs best per job, and review interview
+insights on the dashboard. Scoring is deterministic (computed from the AI's
+requirement checklist, never from the AI directly), so the same checklist always
+produces the same score. Single-user app, no login. Final project for ISBA 2438.
+
+## Features
+
+- **Add job** — paste a description or let the app read one from a link
+  (company/role/location pulled from schema.org JobPosting JSON-LD or
+  og:site_name when available)
+- **Analyze** — every saved resume version is compared in one click; results
+  come from Gemini (falls back to keyword matching when no API key is set or
+  the AI errors)
+- **Dashboard** — pipeline counts, average scores by resume, weekly analysis
+  activity, most common gaps across jobs, recent runs
+- **CSV export** — all jobs or ready-to-apply only (ready-to-apply shows a
+  message instead of an empty file)
 
 ## Requirements
 
@@ -54,9 +72,8 @@ Copy `.env.example` to `.env` (gitignored). Values:
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string |
-| `AI_PROVIDER` | `gemini` |
-| `AI_MODEL` | Gemini model id (server-side only) |
-| `GEMINI_API_KEY` | Gemini API key — never exposed to the browser |
+| `GEMINI_API_KEY` | Gemini API key — server-side only, never exposed to the browser; leave empty for keyword-only matching |
+| `GEMINI_MODEL` | Optional Gemini model override (defaults to `gemini-4-hydrogen`) |
 
 ## Private resume seed data
 
@@ -64,6 +81,14 @@ The seed script uses `prisma/seed-data/resumes.private.json` (gitignored) if it
 exists — put your real resume text there. It falls back to the committed
 `resumes.sample.json` placeholder data and logs which file it used. No personal
 contact details are stored in this repository.
+
+## Tests
+
+```bash
+npm test             # scoring parity, AI dispatch, link reader, CSV escaping
+npm run lint
+npm run build
+```
 
 ## Tech stack
 
