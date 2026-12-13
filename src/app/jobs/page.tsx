@@ -37,14 +37,51 @@ export default function JobsPage() {
     return filter === "ALL" ? jobs : jobs.filter((j) => j.status === filter);
   }, [jobs, filter]);
 
+  async function exportCsv(url: string, prefix: string, emptyMessage: string) {
+    try {
+      const res = await fetch(url);
+      const type = res.headers.get("content-type") ?? "";
+      if (type.includes("application/json")) {
+        const body = await res.json().catch(() => null);
+        toast(body?.message ?? body?.error ?? emptyMessage, "error");
+        return;
+      }
+      const blob = await res.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      toast(emptyMessage, "error");
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">Jobs</h1>
         <div className="flex items-center gap-2">
-          <a href="/api/jobs/export" download>
-            <Button variant="secondary">Export CSV</Button>
-          </a>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              exportCsv(
+                "/api/jobs/export?status=READY_TO_APPLY",
+                "jobs-ready-to-apply",
+                "No jobs are Ready to apply yet — nothing to export.",
+              )
+            }
+          >
+            Export ready-to-apply
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => exportCsv("/api/jobs/export", "jobs-export", "No jobs to export yet.")}
+          >
+            Export all jobs
+          </Button>
           <Link href="/jobs/new">
             <Button>Add &amp; analyze</Button>
           </Link>
