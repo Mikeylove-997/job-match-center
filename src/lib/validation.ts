@@ -41,7 +41,7 @@ export const resumeUpdateSchema = z
 export type ResumeCreateInput = z.infer<typeof resumeCreateSchema>;
 export type ResumeUpdateInput = z.infer<typeof resumeUpdateSchema>;
 
-const httpUrl = z
+export const httpUrl = z
   .string()
   .trim()
   .max(500, "Keep the link under 500 characters.")

@@ -33,6 +33,8 @@ export function AddJobForm({
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
   const [companies, setCompanies] = useState<CompanySuggestion[]>([]);
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,6 +48,35 @@ export function AddJobForm({
       cancelled = true;
     };
   }, []);
+
+  async function readFromLink() {
+    if (!link.trim() || reading) return;
+    setReading(true);
+    setReadNote(null);
+    try {
+      const res = await fetch("/api/jobs/read-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ link }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        setReadNote(body.error ?? "Couldn't read this page — paste the description below.");
+        return;
+      }
+      if (!body.ok) {
+        setReadNote(body.message ?? "Couldn't read this page — paste the description below.");
+        return;
+      }
+      if (body.description) setDescription(body.description);
+      if (body.roleTitle && !roleTitle.trim()) setRoleTitle(body.roleTitle);
+      setReadNote("Read the page — check the description before adding.");
+    } catch {
+      setReadNote("Couldn't read this page — paste the description below.");
+    } finally {
+      setReading(false);
+    }
+  }
 
   const valid = companyName.trim() && roleTitle.trim() && description.trim();
 
@@ -62,13 +93,26 @@ export function AddJobForm({
         <label htmlFor="link" className="mb-1 block text-xs font-medium text-zinc-400">
           Job link (optional)
         </label>
-        <input
-          id="link"
-          value={link}
-          onChange={(e) => setLink(e.target.value)}
-          placeholder="https://company.com/careers/role"
-          className={inputClasses}
-        />
+        <div className="flex gap-2">
+          <input
+            id="link"
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              if (readNote) setReadNote(null);
+            }}
+            placeholder="https://company.com/careers/role"
+            className={inputClasses}
+          />
+          <Button type="button" variant="secondary" busy={reading} onClick={readFromLink} disabled={!link.trim()}>
+            Read from link
+          </Button>
+        </div>
+        {readNote && (
+          <p className={`mt-1 text-xs ${readNote.startsWith("Read the page") ? "text-green-400" : "text-amber-400"}`}>
+            {readNote}
+          </p>
+        )}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
