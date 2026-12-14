@@ -25,7 +25,7 @@ const HEADERS = [
   "Best verdict",
   "Best resume",
   "Strengths to emphasize",
-  "Runs",
+  "Saved analyses",
   "Notes",
 ];
 
