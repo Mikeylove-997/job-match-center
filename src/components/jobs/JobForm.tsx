@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 
-export type AddJobFormValues = {
+export type JobFormValues = {
   link: string;
   companyName: string;
   roleTitle: string;
@@ -26,21 +26,40 @@ const REQUIRED_ORDER = ["companyName", "roleTitle", "description"] as const;
 
 type ResumeOption = { id: number; trackName: string };
 
-export function AddJobForm({
+export function JobForm({
   busy,
   onSubmit,
   onCancel,
+  mode = "create",
+  initial,
+  submitLabel,
 }: {
   busy: boolean;
-  onSubmit: (values: AddJobFormValues) => void;
+  onSubmit: (values: JobFormValues) => void;
   onCancel: () => void;
+  mode?: "create" | "edit";
+  initial?: Partial<Omit<JobFormValues, "resumeIds">>;
+  submitLabel?: string;
 }) {
-  const [link, setLink] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [roleTitle, setRoleTitle] = useState("");
-  const [location, setLocation] = useState("");
-  const [description, setDescription] = useState("");
-  const [notes, setNotes] = useState("");
+  const initialKey = JSON.stringify(initial ?? {});
+  const blank = useMemo(
+    () => ({
+      link: initial?.link ?? "",
+      companyName: initial?.companyName ?? "",
+      roleTitle: initial?.roleTitle ?? "",
+      location: initial?.location ?? "",
+      description: initial?.description ?? "",
+      notes: initial?.notes ?? "",
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [initialKey],
+  );
+  const [link, setLink] = useState(blank.link);
+  const [companyName, setCompanyName] = useState(blank.companyName);
+  const [roleTitle, setRoleTitle] = useState(blank.roleTitle);
+  const [location, setLocation] = useState(blank.location);
+  const [description, setDescription] = useState(blank.description);
+  const [notes, setNotes] = useState(blank.notes);
   const [companies, setCompanies] = useState<CompanySuggestion[]>([]);
   const [resumes, setResumes] = useState<ResumeOption[]>([]);
   const [selectedResumeIds, setSelectedResumeIds] = useState<number[]>([]);
@@ -52,12 +71,12 @@ export function AddJobForm({
     let cancelled = false;
     Promise.resolve().then(() => {
       if (cancelled) return;
-      setLink("");
-      setCompanyName("");
-      setRoleTitle("");
-      setLocation("");
-      setDescription("");
-      setNotes("");
+      setLink(blank.link);
+      setCompanyName(blank.companyName);
+      setRoleTitle(blank.roleTitle);
+      setLocation(blank.location);
+      setDescription(blank.description);
+      setNotes(blank.notes);
       setReading(false);
       setReadNote(null);
       setErrors({});
@@ -65,7 +84,7 @@ export function AddJobForm({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [blank]);
 
   useEffect(() => {
     let cancelled = false;
@@ -153,7 +172,7 @@ export function AddJobForm({
     if (!companyName.trim()) nextErrors.companyName = "Company name is required.";
     if (!roleTitle.trim()) nextErrors.roleTitle = "Role title is required.";
     if (!description.trim()) nextErrors.description = "Job description is required.";
-    if (resumes.length > 0 && selectedResumeIds.length === 0) {
+    if (mode === "create" && resumes.length > 0 && selectedResumeIds.length === 0) {
       nextErrors.resumeIds = "Pick at least one resume.";
     }
     if (Object.keys(nextErrors).length > 0) {
@@ -176,21 +195,31 @@ export function AddJobForm({
         <label htmlFor="link" className="mb-1 block text-xs font-medium text-zinc-400">
           Job link (optional)
         </label>
-        <div className="flex gap-2">
+        {mode === "create" ? (
+          <div className="flex gap-2">
+            <input
+              id="link"
+              value={link}
+              onChange={(e) => {
+                setLink(e.target.value);
+                if (readNote) setReadNote(null);
+              }}
+              placeholder="e.g. https://company.com/careers/role"
+              className={inputClasses}
+            />
+            <Button type="button" variant="secondary" busy={reading} onClick={readFromLink} disabled={!link.trim()}>
+              Read from link
+            </Button>
+          </div>
+        ) : (
           <input
             id="link"
             value={link}
-            onChange={(e) => {
-              setLink(e.target.value);
-              if (readNote) setReadNote(null);
-            }}
+            onChange={(e) => setLink(e.target.value)}
             placeholder="e.g. https://company.com/careers/role"
             className={inputClasses}
           />
-          <Button type="button" variant="secondary" busy={reading} onClick={readFromLink} disabled={!link.trim()}>
-            Read from link
-          </Button>
-        </div>
+        )}
         {readNote && (
           <p className={`mt-1 text-xs ${readNote.startsWith("Read the page") ? "text-green-400" : "text-amber-400"}`}>
             {readNote}
@@ -284,7 +313,7 @@ export function AddJobForm({
           </p>
         )}
       </div>
-      {resumes.length > 0 && (
+      {mode === "create" && resumes.length > 0 && (
         <div>
           <span className="mb-1 block text-xs font-medium text-zinc-400">
             Resumes to analyze <span className="text-red-400">*</span>
@@ -317,25 +346,27 @@ export function AddJobForm({
           )}
         </div>
       )}
-      <div>
-        <label htmlFor="notes" className="mb-1 block text-xs font-medium text-zinc-400">
-          Notes (optional)
-        </label>
-        <textarea
-          id="notes"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={3}
-          placeholder="Anything to remember about this posting…"
-          className={inputClasses}
-        />
-      </div>
+      {mode === "create" && (
+        <div>
+          <label htmlFor="notes" className="mb-1 block text-xs font-medium text-zinc-400">
+            Notes (optional)
+          </label>
+          <textarea
+            id="notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={3}
+            placeholder="Anything to remember about this posting…"
+            className={inputClasses}
+          />
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" busy={busy}>
-          Add &amp; analyze
+          {submitLabel ?? "Add & analyze"}
         </Button>
       </div>
     </form>

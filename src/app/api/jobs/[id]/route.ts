@@ -104,7 +104,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (!parsed.success) {
     return errorResponse(400, firstIssueMessage(parsed.error));
   }
-  const { status, notes, appliedResumeId, appliedDate } = parsed.data;
+  const { status, notes, appliedResumeId, appliedDate, companyName, roleTitle, link, location, description } =
+    parsed.data;
 
   try {
     if (appliedResumeId) {
@@ -119,12 +120,23 @@ export async function PATCH(req: Request, ctx: Ctx) {
       notes?: string | null;
       appliedResumeId?: number | null;
       appliedDate?: Date | null;
+      roleTitle?: string;
+      link?: string | null;
+      location?: string | null;
+      description?: string;
+      companyId?: number;
     } = {
       ...(status !== undefined && { status }),
       ...(notes !== undefined && { notes }),
       ...(appliedResumeId !== undefined && { appliedResumeId }),
       ...(appliedDate !== undefined && { appliedDate: appliedDate ? new Date(appliedDate) : null }),
+      ...(roleTitle !== undefined && { roleTitle }),
+      ...(link !== undefined && { link: link.trim() === "" ? null : link }),
+      ...(location !== undefined && { location: location.trim() === "" ? null : location }),
+      ...(description !== undefined && { description }),
     };
+    const descriptionChanged =
+      description !== undefined && description.trim() !== job.description.trim();
 
     const movingToApplied =
       status !== undefined && APPLIED_STATUSES.includes(status) && !APPLIED_STATUSES.includes(job.status);
@@ -147,13 +159,32 @@ export async function PATCH(req: Request, ctx: Ctx) {
       }
     }
 
-    const updated = await db.jobPosting.update({
-      where: { id: jobId },
-      data,
-      include: { company: true, appliedResume: { select: { trackName: true } } },
+    const updated = await db.$transaction(async (tx) => {
+      if (companyName !== undefined) {
+        const nameKey = companyName.toLowerCase().trim();
+        const company = await tx.company.upsert({
+          where: { nameKey },
+          update: {},
+          create: { name: companyName, nameKey },
+        });
+        data.companyId = company.id;
+      }
+      const saved = await tx.jobPosting.update({
+        where: { id: jobId },
+        data,
+        include: { company: true, appliedResume: { select: { trackName: true } } },
+      });
+      if (data.companyId && data.companyId !== job.companyId) {
+        const remaining = await tx.jobPosting.count({ where: { companyId: job.companyId } });
+        if (remaining === 0) {
+          await tx.company.delete({ where: { id: job.companyId } });
+        }
+      }
+      return saved;
     });
     return Response.json({
       job: { ...updated, appliedResumeTrack: updated.appliedResume?.trackName ?? null },
+      descriptionChanged,
     });
   } catch (err) {
     console.error("PATCH /api/jobs/[id] failed:", err);

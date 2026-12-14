@@ -99,5 +99,25 @@ export const jobUpdateSchema = z
       .refine((v) => !Number.isNaN(new Date(v).getTime()), "Applied date must be a valid date.")
       .nullable()
       .optional(),
+    companyName: z
+      .string({ error: "Company name is required." })
+      .trim()
+      .min(1, "Company name can't be empty.")
+      .max(100, "Keep the company name under 100 characters.")
+      .optional(),
+    roleTitle: z
+      .string({ error: "Role title is required." })
+      .trim()
+      .min(1, "Role title can't be empty.")
+      .max(200, "Keep the role title under 200 characters.")
+      .optional(),
+    link: httpUrl.optional(),
+    location: z.string().trim().max(200, "Keep the location under 200 characters.").optional(),
+    description: z
+      .string({ error: "Job description is required." })
+      .trim()
+      .min(1, "Job description can't be empty.")
+      .max(50_000, "Job description is too long (50,000 characters max).")
+      .optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "No fields to update.");

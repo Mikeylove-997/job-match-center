@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AddJobForm, type AddJobFormValues } from "@/components/jobs/AddJobForm";
+import { JobForm, type JobFormValues } from "@/components/jobs/JobForm";
 import { useToast } from "@/components/ui/Toast";
 
 export default function NewJobPage() {
@@ -21,7 +21,7 @@ export default function NewJobPage() {
     };
   }, []);
 
-  async function handleSubmit(values: AddJobFormValues) {
+  async function handleSubmit(values: JobFormValues) {
     setBusy(true);
     setPendingResumeCount(values.resumeIds.length);
     try {
@@ -65,7 +65,7 @@ export default function NewJobPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">Add job</h1>
       <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-5">
-        <AddJobForm
+        <JobForm
           busy={busy}
           onSubmit={handleSubmit}
           onCancel={() => router.push("/jobs")}

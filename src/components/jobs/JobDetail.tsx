@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ScoreDelta, StatusBadge } from "@/components/jobs/Badges";
+import { JobForm, type JobFormValues } from "@/components/jobs/JobForm";
 import { HistoryList } from "@/components/jobs/HistoryList";
 import { MatchCard } from "@/components/jobs/MatchCard";
 import type { JobDetailData } from "@/components/jobs/types";
@@ -25,6 +26,9 @@ export function JobDetail({ id }: { id: number }) {
   const [notesSaving, setNotesSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [descriptionEdited, setDescriptionEdited] = useState(false);
   const [resumes, setResumes] = useState<{ id: number; trackName: string }[]>([]);
   const [selectedResumeIds, setSelectedResumeIds] = useState<number[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
@@ -89,6 +93,7 @@ export function JobDetail({ id }: { id: number }) {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Analysis failed.");
       toast(body.note ?? "Analysis complete.");
+      setDescriptionEdited(false);
       const refreshed = await fetch(`/api/jobs/${id}`);
       if (refreshed.ok) {
         const fresh = await refreshed.json();
@@ -111,6 +116,29 @@ export function JobDetail({ id }: { id: number }) {
     if (!res.ok) throw new Error(body.error ?? "Failed to update job.");
     setData((cur) => (cur ? { ...cur, job: body.job } : cur));
     toast(successMessage);
+    return body;
+  }
+
+  async function saveEdits(values: JobFormValues) {
+    setSavingEdit(true);
+    try {
+      const body = await patchJob(
+        {
+          companyName: values.companyName,
+          roleTitle: values.roleTitle,
+          link: values.link.trim(),
+          location: values.location.trim(),
+          description: values.description,
+        },
+        "Job updated.",
+      );
+      if (body.descriptionChanged) setDescriptionEdited(true);
+      setEditing(false);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to update job.", "error");
+    } finally {
+      setSavingEdit(false);
+    }
   }
 
   if (notFound) {
@@ -182,6 +210,9 @@ export function JobDetail({ id }: { id: number }) {
                 </option>
               ))}
             </select>
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
             <Button variant="danger" onClick={() => setConfirmDelete(true)}>
               Delete
             </Button>
@@ -207,6 +238,12 @@ export function JobDetail({ id }: { id: number }) {
           </p>
         )}
       </div>
+
+      {descriptionEdited && (
+        <p className="rounded-lg border border-amber-900/40 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
+          Description changed. Re-analyze to update the scores.
+        </p>
+      )}
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -309,6 +346,28 @@ export function JobDetail({ id }: { id: number }) {
           </Button>
         </div>
       </section>
+
+      {editing && data && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 px-4 py-8">
+          <div className="mx-auto max-w-2xl rounded-lg border border-zinc-800 bg-zinc-900 p-5">
+            <h2 className="mb-4 text-lg font-semibold text-zinc-100">Edit job</h2>
+            <JobForm
+              mode="edit"
+              busy={savingEdit}
+              submitLabel="Save changes"
+              initial={{
+                link: job.link ?? "",
+                companyName: job.company.name,
+                roleTitle: job.roleTitle,
+                location: job.location ?? "",
+                description: job.description,
+              }}
+              onSubmit={saveEdits}
+              onCancel={() => setEditing(false)}
+            />
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmDelete}
